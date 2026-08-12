@@ -1,0 +1,132 @@
+spring:
+  application:
+    name: onestep-credit
+
+  datasource:
+    # Todo se sobrescribe con variables de entorno; los valores de aqui son los
+    # de una instalacion local por defecto de PostgreSQL.
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/onestep_credit}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      # Bajo a proposito: contra un Postgres gestionado (Supabase, Neon) el
+      # limite de conexiones del plan gratuito se agota enseguida, y ademas se
+      # comparte con el pooler. 5 sobra para una instancia.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: 1
+      connection-timeout: 20000
+      # Por debajo del tiempo que el pooler mantiene viva una conexion ociosa,
+      # para no recibir una conexion ya cerrada del otro lado.
+      max-lifetime: 240000
+      idle-timeout: 120000
+
+  jpa:
+    hibernate:
+      # El esquema lo gobierna Flyway. `validate` obliga a que las entidades y
+      # las migraciones esten de acuerdo: si divergen, la app no arranca.
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: true
+    show-sql: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          # Configurables para poder apuntar a un SMTP local sin autenticacion
+          # durante las pruebas. Contra Gmail ambos deben quedar en `true`.
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:true}
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
+  jackson:
+    # Jackson 3 (el de Boot 4) ya serializa las fechas como ISO-8601 y elimino
+    # `write-dates-as-timestamps` de SerializationFeature: configurarlo aqui
+    # impide que arranque la aplicacion.
+    default-property-inclusion: non_null
+
+server:
+  # Render (y la mayoria de PaaS) inyectan el puerto en la variable PORT y no
+  # aceptan que el proceso escuche en otro: si no se respeta, el health check
+  # falla y el despliegue se marca como caido.
+  port: ${PORT:${SERVER_PORT:8080}}
+  servlet:
+    context-path: /api
+  error:
+    # El detalle del error lo construye GlobalExceptionHandler; la pagina por
+    # defecto de Spring filtraria informacion interna.
+    include-stacktrace: never
+    include-message: never
+
+onestep:
+  security:
+    jwt:
+      # DEBE sobrescribirse en produccion con la variable JWT_SECRET.
+      # Minimo 32 caracteres: la aplicacion no arranca si es mas corta.
+      secret: ${JWT_SECRET:cambia-esta-clave-por-una-de-al-menos-32-caracteres}
+      issuer: onestep-credit
+      expiration: 8h
+    rate-limit:
+      enabled: ${RATE_LIMIT_ENABLED:true}
+      window: 1m
+      general-capacity: 100
+      login-capacity: 5
+      # Activar solo detras de un proxy propio: si no, la cabecera se falsea.
+      trust-forwarded-for: ${TRUST_PROXY:false}
+
+  notifications:
+    recipient: ${NOTIFICATION_RECIPIENT:fyasocialcapital@gmail.com}
+    from: ${MAIL_FROM:${MAIL_USERNAME:no-reply@onestepcredit.com}}
+    # Con `false` el envio se simula y se registra en el log, sin tocar el SMTP.
+    enabled: ${NOTIFICATIONS_ENABLED:false}
+    batch-size: ${NOTIFICATION_BATCH_SIZE:20}
+    # Espera entre pasadas del planificador, contada desde el fin de la anterior.
+    poll-interval-ms: ${NOTIFICATION_POLL_MS:15000}
+    initial-delay-ms: ${NOTIFICATION_INITIAL_DELAY_MS:10000}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  health:
+    mail:
+      # Actuator comprueba el SMTP en cada health check. Sin credenciales de
+      # correo configuradas eso deja el health en DOWN de forma permanente y un
+      # orquestador acabaria reiniciando un servicio que esta perfectamente sano.
+      # El estado real de las notificaciones se ve en `credit_notifications`.
+      enabled: false
+
+logging:
+  level:
+    root: INFO
+    com.example.onestepcredit: DEBUG
+    org.hibernate.SQL: WARN

@@ -1,0 +1,38 @@
+# Perfil de pruebas: H2 en memoria para no depender de un Postgres levantado.
+spring:
+  datasource:
+    url: jdbc:h2:mem:onestep;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      # En pruebas el esquema lo genera Hibernate: las migraciones usan sintaxis
+      # especifica de Postgres (regex con ~, INTERVAL) que H2 no acepta.
+      ddl-auto: create-drop
+    open-in-view: false
+
+  flyway:
+    enabled: false
+
+onestep:
+  security:
+    jwt:
+      secret: clave-de-pruebas-con-mas-de-treinta-y-dos-caracteres
+      expiration: 1h
+    rate-limit:
+      # Desactivado: si no, las pruebas que hacen varias peticiones seguidas
+      # empezarian a recibir 429 y fallarian de forma intermitente.
+      enabled: false
+  notifications:
+    enabled: false
+    recipient: fyasocialcapital@gmail.com
+    # Sin arranque automatico del planificador en pruebas: el caso de uso se
+    # invoca directamente cuando se quiere verificar el despacho.
+    initial-delay-ms: 3600000
+    poll-interval-ms: 3600000
+
+logging:
+  level:
+    root: WARN

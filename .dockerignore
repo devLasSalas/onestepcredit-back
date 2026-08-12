@@ -1,0 +1,12 @@
+target/
+.git/
+.gitignore
+.idea/
+.mvn/wrapper/maven-wrapper.jar
+*.md
+!README.md
+run-email-test.ps1
+.env
+.env.*
+database/
+HELP.md

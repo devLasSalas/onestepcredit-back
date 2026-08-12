@@ -1,0 +1,62 @@
+# ---------------------------------------------------------------------------
+# Blueprint de Render. Con este archivo en la raiz del repositorio, Render
+# ofrece crear el servicio ya configurado en lugar de tener que rellenar el
+# formulario a mano.
+#
+# Los valores marcados con `sync: false` NO se versionan: hay que introducirlos
+# en el panel de Render (Environment). Son las credenciales.
+# ---------------------------------------------------------------------------
+services:
+  - type: web
+    name: onestep-credit-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/actuator/health
+
+    envVars:
+      # --- Base de datos (Supabase / Neon / Render Postgres) ---
+      # Usa la cadena del POOLER, no la conexion directa: la directa de Supabase
+      # solo resuelve por IPv6 y Render sale por IPv4, con lo que la conexion
+      # falla con "network unreachable".
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+
+      # --- Seguridad ---
+      # Render genera una clave aleatoria la primera vez y la conserva.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      # Render pone su balanceador delante, asi que la IP del cliente llega en
+      # X-Forwarded-For. Sin esto, el rate limit contaria todas las peticiones
+      # como si vinieran de una sola IP: la del proxy.
+      - key: TRUST_PROXY
+        value: "true"
+
+      # --- Correo ---
+      - key: NOTIFICATION_RECIPIENT
+        value: fyasocialcapital@gmail.com
+      - key: NOTIFICATIONS_ENABLED
+        value: "true"
+      - key: MAIL_HOST
+        value: smtp.gmail.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+
+      # --- Ajustes de plan gratuito ---
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: JAVA_OPTS
+        value: "-XX:MaxRAMPercentage=70.0 -XX:+UseSerialGC"
